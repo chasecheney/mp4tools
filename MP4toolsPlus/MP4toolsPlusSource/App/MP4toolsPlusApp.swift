@@ -12,14 +12,18 @@ import SwiftUI
 struct MP4toolsPlusApp: App {
     // A single source of truth for app-wide state, injected into the
     // environment so any view can observe job progress / library changes.
+    // The job queue lives here (not in a single view) so the Convert and Batch
+    // tabs share one queue and progress tray.
     @StateObject private var library = LibraryViewModel()
     @StateObject private var presetStore = PresetStore()
+    @StateObject private var jobQueue = JobQueueViewModel()
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            RootView()
                 .environmentObject(library)
                 .environmentObject(presetStore)
+                .environmentObject(jobQueue)
                 .frame(minWidth: 920, minHeight: 600)
         }
         .windowToolbarStyle(.unified)

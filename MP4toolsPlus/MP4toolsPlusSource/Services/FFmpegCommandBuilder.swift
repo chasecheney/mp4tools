@@ -106,7 +106,14 @@ enum FFmpegCommandBuilder {
         // audio streams were mapped above.
         for (outIndex, t) in selectedAudio.enumerated() {
             let target = t.audioConversion
-            if let codec = target.ffmpegCodec {
+            if target == .aac_match {
+                // AAC 128k, mirror the source's layout up to stereo:
+                // mono stays mono, stereo stays stereo, surround downmixes to 2.
+                let ch = min(max(t.channels ?? 2, 1), 2)
+                args += ["-c:a:\(outIndex)", "aac",
+                         "-ac:a:\(outIndex)", "\(ch)",
+                         "-b:a:\(outIndex)", "128k"]
+            } else if let codec = target.ffmpegCodec {
                 args += ["-c:a:\(outIndex)", codec]
                 if let ch = target.channels { args += ["-ac:a:\(outIndex)", "\(ch)"] }
                 if target == .ac3_51 { args += ["-b:a:\(outIndex)", "640k"] }

@@ -46,18 +46,25 @@ enum JobStatus: Equatable {
 }
 
 /// An observable job. Reference type so SwiftUI can track live progress.
+/// Each job carries its own track selection and external subtitles so queued
+/// jobs (e.g. a batch of different files) don't share one input set.
 @MainActor
 final class Job: Identifiable, ObservableObject {
     let id = UUID()
     let source: MediaFile
     let operation: Operation
     let outputURL: URL
+    let selectedTracks: [MediaTrack]
+    let externalSubtitles: [ExternalSubtitle]
 
     @Published var status: JobStatus = .queued
 
-    init(source: MediaFile, operation: Operation, outputURL: URL) {
+    init(source: MediaFile, operation: Operation, outputURL: URL,
+         selectedTracks: [MediaTrack], externalSubtitles: [ExternalSubtitle] = []) {
         self.source = source
         self.operation = operation
         self.outputURL = outputURL
+        self.selectedTracks = selectedTracks
+        self.externalSubtitles = externalSubtitles
     }
 }

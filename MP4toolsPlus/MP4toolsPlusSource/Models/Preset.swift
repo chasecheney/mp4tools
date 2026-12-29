@@ -39,9 +39,10 @@ enum VideoTarget: String, Codable, CaseIterable, Identifiable {
 /// Target audio codec when re-encoding / converting surround sound.
 enum AudioTarget: String, Codable, CaseIterable, Identifiable {
     case copy
-    case ac3_51    // 5.1 AC-3
-    case aac_51    // 5.1 AAC
+    case ac3_51     // 5.1 AC-3
+    case aac_51     // 5.1 AAC
     case aac_stereo
+    case aac_match  // AAC 128k, preserve mono/stereo (surround downmixed to stereo)
     var id: String { rawValue }
 
     var label: String {
@@ -50,21 +51,24 @@ enum AudioTarget: String, Codable, CaseIterable, Identifiable {
         case .ac3_51:     return "AC3 (5.1)"
         case .aac_51:     return "AAC (5.1)"
         case .aac_stereo: return "AAC (2 channel)"
+        case .aac_match:  return "AAC 128k (match mono/stereo)"
         }
     }
 
-    /// ffmpeg codec name and channel count for this target.
+    /// ffmpeg codec name. Returns nil for copy.
     var ffmpegCodec: String? {
         switch self {
-        case .copy:       return nil
-        case .ac3_51:     return "ac3"
-        case .aac_51:     return "aac"
-        case .aac_stereo: return "aac"
+        case .copy:                            return nil
+        case .ac3_51:                          return "ac3"
+        case .aac_51, .aac_stereo, .aac_match: return "aac"
         }
     }
+
+    /// Fixed output channel count, or nil when it depends on the source
+    /// (`.copy`, and `.aac_match` which mirrors the source up to 2 channels).
     var channels: Int? {
         switch self {
-        case .copy:                  return nil
+        case .copy, .aac_match:      return nil
         case .ac3_51, .aac_51:       return 6
         case .aac_stereo:            return 2
         }
@@ -187,4 +191,15 @@ struct Preset: Identifiable, Codable, Hashable {
                audioTargetStereo: .aac_stereo, audioTargetSurround: .aac_51,
                subtitleMode: .mux, isOneStep: true)
     ]
+
+    /// Fixed preset used by Batch mode: re-encode every file to H.265 at its
+    /// native resolution (hardware-accelerated), audio to 128k AAC matching the
+    /// source's mono/stereo layout (no audio args emitted when a file has none),
+    /// and keep subtitles.
+    static let batch = Preset(
+        name: "H.265 Batch",
+        videoTarget: .h265, useHardwareAcceleration: true,
+        videoBitrate: 0, videoWidth: 0,
+        audioTargetStereo: .aac_match, audioTargetSurround: .aac_match,
+        subtitleMode: .mux, isOneStep: true)
 }

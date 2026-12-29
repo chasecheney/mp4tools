@@ -24,11 +24,10 @@ final class JobQueueViewModel: ObservableObject {
                  selectedTracks: [MediaTrack],
                  output: URL,
                  externalSubtitles: [ExternalSubtitle] = []) {
-        let job = Job(source: source, operation: operation, outputURL: output)
+        let job = Job(source: source, operation: operation, outputURL: output,
+                      selectedTracks: selectedTracks, externalSubtitles: externalSubtitles)
         jobs.append(job)
-        startIfIdle(job: job,
-                    selectedTracks: selectedTracks,
-                    externalSubtitles: externalSubtitles)
+        startIfIdle()
     }
 
     func cancelAll() {
@@ -38,15 +37,13 @@ final class JobQueueViewModel: ObservableObject {
         }
     }
 
-    private func startIfIdle(job: Job,
-                             selectedTracks: [MediaTrack],
-                             externalSubtitles: [ExternalSubtitle]) {
+    private func startIfIdle() {
         // Simple sequential queue: only launch when nothing is running.
         guard runningTask == nil else { return }
-        runNext(selectedTracks: selectedTracks, externalSubtitles: externalSubtitles)
+        runNext()
     }
 
-    private func runNext(selectedTracks: [MediaTrack], externalSubtitles: [ExternalSubtitle]) {
+    private func runNext() {
         guard let job = jobs.first(where: {
             if case .queued = $0.status { return true } else { return false }
         }) else {
@@ -57,12 +54,13 @@ final class JobQueueViewModel: ObservableObject {
         job.status = .running(progress: 0)
         runningTask = Task {
             do {
+                // Each job carries its own track selection + external subtitles.
                 let finalURL = try await engine.execute(
                     source: job.source,
                     operation: job.operation,
-                    selectedTracks: selectedTracks,
+                    selectedTracks: job.selectedTracks,
                     output: job.outputURL,
-                    externalSubtitles: externalSubtitles
+                    externalSubtitles: job.externalSubtitles
                 ) { fraction in
                     Task { @MainActor in
                         if case .running = job.status {
@@ -80,7 +78,7 @@ final class JobQueueViewModel: ObservableObject {
             }
             runningTask = nil
             // Drain any remaining queued jobs.
-            runNext(selectedTracks: selectedTracks, externalSubtitles: externalSubtitles)
+            runNext()
         }
     }
 }
