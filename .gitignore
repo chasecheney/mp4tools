@@ -16,3 +16,6 @@ MP4toolsPlus/MP4toolsPlus/Resources/ffprobe
 
 # Local Claude project instructions
 .claude/
+
+# Claude Code handoff notes (local only)
+HANDOFF.md
