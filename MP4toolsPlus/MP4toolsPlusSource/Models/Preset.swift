@@ -24,14 +24,13 @@ enum VideoTarget: String, Codable, CaseIterable, Identifiable {
         }
     }
 
-    /// The ffmpeg encoder name. `hardware` selects Apple VideoToolbox
-    /// encoders (GPU/ASIC accelerated) instead of the software libx encoders.
-    /// Returns nil for passthru.
-    func encoder(hardware: Bool) -> String? {
+    /// The ffmpeg encoder name; nil for passthru. Always Apple's hardware encoders
+    /// (VideoToolbox): the bundled ffmpeg is an LGPL build, without x264/x265.
+    var encoder: String? {
         switch self {
         case .passthru: return nil
-        case .h264:     return hardware ? "h264_videotoolbox" : "libx264"
-        case .h265:     return hardware ? "hevc_videotoolbox" : "libx265"
+        case .h264:     return "h264_videotoolbox"
+        case .h265:     return "hevc_videotoolbox"
         }
     }
 }
@@ -97,8 +96,6 @@ struct Preset: Identifiable, Codable, Hashable {
 
     // Video
     var videoTarget: VideoTarget
-    /// Use Apple VideoToolbox hardware-accelerated encoders when re-encoding.
-    var useHardwareAcceleration: Bool
     /// Target video bitrate in kbps. 0 = let the encoder choose (quality-based).
     var videoBitrate: Int
     /// Output width in pixels. Height is derived to preserve aspect ratio.
@@ -122,7 +119,6 @@ struct Preset: Identifiable, Codable, Hashable {
     init(id: UUID = UUID(),
          name: String,
          videoTarget: VideoTarget = .passthru,
-         useHardwareAcceleration: Bool = false,
          videoBitrate: Int = 0,
          videoWidth: Int = 0,
          audioTargetStereo: AudioTarget = .copy,
@@ -133,7 +129,6 @@ struct Preset: Identifiable, Codable, Hashable {
         self.id = id
         self.name = name
         self.videoTarget = videoTarget
-        self.useHardwareAcceleration = useHardwareAcceleration
         self.videoBitrate = videoBitrate
         self.videoWidth = videoWidth
         self.audioTargetStereo = audioTargetStereo
@@ -168,17 +163,17 @@ struct Preset: Identifiable, Codable, Hashable {
                audioTargetStereo: .copy, audioTargetSurround: .copy,
                subtitleMode: .mux, isOneStep: true),
         Preset(name: "H.265 720p",
-               videoTarget: .h265, useHardwareAcceleration: true,
+               videoTarget: .h265,
                videoBitrate: 3000, videoWidth: 1280,
                audioTargetStereo: .aac_stereo, audioTargetSurround: .aac_51,
                subtitleMode: .mux, isOneStep: true),
         Preset(name: "H.265 1080p",
-               videoTarget: .h265, useHardwareAcceleration: true,
+               videoTarget: .h265,
                videoBitrate: 6000, videoWidth: 1920,
                audioTargetStereo: .aac_stereo, audioTargetSurround: .aac_51,
                subtitleMode: .mux, isOneStep: true),
         Preset(name: "H.265 4K",
-               videoTarget: .h265, useHardwareAcceleration: true,
+               videoTarget: .h265,
                videoBitrate: 18000, videoWidth: 3840,
                audioTargetStereo: .aac_stereo, audioTargetSurround: .aac_51,
                subtitleMode: .mux, isOneStep: true),
@@ -186,7 +181,7 @@ struct Preset: Identifiable, Codable, Hashable {
         // letting the encoder pick quality-based rate control (bitrate 0), so it
         // adapts to whatever resolution the input happens to be.
         Preset(name: "H.265 (Source Resolution)",
-               videoTarget: .h265, useHardwareAcceleration: true,
+               videoTarget: .h265,
                videoBitrate: 0, videoWidth: 0,
                audioTargetStereo: .aac_stereo, audioTargetSurround: .aac_51,
                subtitleMode: .mux, isOneStep: true)
@@ -198,7 +193,7 @@ struct Preset: Identifiable, Codable, Hashable {
     /// and keep subtitles.
     static let batch = Preset(
         name: "H.265 Batch",
-        videoTarget: .h265, useHardwareAcceleration: true,
+        videoTarget: .h265,
         videoBitrate: 0, videoWidth: 0,
         audioTargetStereo: .aac_match, audioTargetSurround: .aac_match,
         subtitleMode: .mux, isOneStep: true)

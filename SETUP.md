@@ -6,13 +6,14 @@ How to turn the source in this repo into a running macOS app. Estimated time: ~1
 
 - **macOS 14 (Sonoma) or later**
 - **Xcode 15 or later** — from the Mac App Store or [developer.apple.com](https://developer.apple.com/xcode/)
-- **ffmpeg + ffprobe** — install via Homebrew:
+- **ffmpeg + ffprobe** — built from source once, before the first Xcode build:
 
   ```sh
-  brew install ffmpeg
+  brew install pkgconf meson ninja
+  scripts/build_ffmpeg.sh
   ```
 
-  This puts `ffmpeg` and `ffprobe` in `/opt/homebrew/bin` (Apple Silicon) or `/usr/local/bin` (Intel). The app's `BinaryLocator` discovers them automatically. (For a self-contained, distributable build, see [Bundling ffmpeg](#bundling-ffmpeg-optional) below.)
+  This takes a few minutes and puts both tools in `MP4toolsPlus/Vendor/ffmpeg/` (not tracked by git). See [Bundled ffmpeg](#bundled-ffmpeg).
 
 ## 1. Create the Xcode project
 
@@ -66,16 +67,14 @@ Leave **Generate Info.plist File** = Yes and add custom keys yourself:
 
 Press **⌘R**. The app launches to the drop zone. Drag in an MKV/MP4/WEBM/AVI file and it should probe instantly via ffprobe, listing the tracks.
 
-If you see *"Could not find ffmpeg"*, ffmpeg isn't on a discovered path — confirm `which ffmpeg` returns a path under `/opt/homebrew/bin` or `/usr/local/bin`, or bundle the binaries (below).
+If the build stops with *"The file “ffmpeg” couldn’t be opened"*, run `scripts/build_ffmpeg.sh` first.
 
-## Bundling ffmpeg (optional)
+## Bundled ffmpeg
 
-For an app you can hand to someone without Homebrew:
-
-1. Download static `ffmpeg` and `ffprobe` builds (e.g. from [evermeet.cx/ffmpeg](https://evermeet.cx/ffmpeg/) for macOS).
-2. Drag both binaries into the **Resources** group; ensure they're in **Copy Bundle Resources** for the target.
-3. `BinaryLocator` checks the bundle first, so they'll be used automatically.
-4. Note: a sandboxed app spawning bundled binaries may need a hardened-runtime exception or a privileged helper for full Mac App Store compliance. For direct distribution (notarized DMG), the current entitlements are sufficient.
+- `scripts/build_ffmpeg.sh` downloads official sources, verifies their checksums, and builds Apple silicon binaries that depend only on macOS itself.
+- The target's **Embed ffmpeg** phase copies them to `Contents/Helpers` and signs them; license texts and source links go to `Contents/Resources/licenses`.
+- It is an **LGPL** build: encoding uses Apple's hardware encoders (VideoToolbox), without the GPL x264/x265.
+- `scripts/check_ffmpeg.sh <folder>` verifies a pair of binaries. The release scripts run it before and after building.
 
 ## Sandbox note
 
@@ -85,7 +84,7 @@ The app runs in the macOS App Sandbox and only touches files the user explicitly
 
 | Symptom | Fix |
 | --- | --- |
-| "Could not find ffmpeg/ffprobe" | `brew install ffmpeg`, or bundle static binaries |
+| "Could not find ffmpeg/ffprobe" | Run `scripts/build_ffmpeg.sh` and rebuild |
 | ffprobe reads file but no tracks show | Check the file isn't DRM-protected; try another container |
 | Conversion fails immediately | Open the job's error text in the tray; usually a codec that can't be copied into MP4 — switch the preset to re-encode |
 | Subtitles don't appear | MP4 soft subs require `mov_text`; the muxer handles this, but source bitmap subs (PGS/VOBSUB) must be **burned in**, not muxed |

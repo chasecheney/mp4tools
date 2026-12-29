@@ -61,9 +61,12 @@ enum FFmpegCommandBuilder {
         if burning {
             // Burn the first selected subtitle (internal preferred, else external).
             if let first = selectedSubs.first {
-                videoFilters.append("subtitles='\(escapeFilterPath(input.url.path))':si=\(first.streamIndex)")
+                // `si` counts subtitle streams only, unlike the file-wide streamIndex.
+                let si = input.tracks(of: .subtitle)
+                    .firstIndex { $0.streamIndex == first.streamIndex } ?? 0
+                videoFilters.append("subtitles=\(escapeFilterPath(input.url.path)):si=\(si)")
             } else if let firstExt = extSubs.first {
-                videoFilters.append("subtitles='\(escapeFilterPath(firstExt.url.path))'")
+                videoFilters.append("subtitles=\(escapeFilterPath(firstExt.url.path))")
             }
         }
 
@@ -75,15 +78,12 @@ enum FFmpegCommandBuilder {
         let sourceVideoCodec = input.tracks(of: .video).first?.codec.lowercased() ?? ""
 
         if mustReencodeVideo {
-            let encoder = preset.videoTarget.encoder(hardware: preset.useHardwareAcceleration)
-                ?? (preset.useHardwareAcceleration ? "h264_videotoolbox" : "libx264")
+            let encoder = preset.videoTarget.encoder ?? "h264_videotoolbox"
             args += ["-c:v", encoder]
             if preset.videoBitrate > 0 {
                 args += ["-b:v", "\(preset.videoBitrate)k"]
-            } else if preset.useHardwareAcceleration {
-                args += ["-q:v", "55"]      // VideoToolbox quality (no CRF support)
             } else {
-                args += ["-crf", "20"]      // libx264/libx265 quality fallback
+                args += ["-q:v", "55"]      // VideoToolbox quality (no CRF support)
             }
             // QuickTime / Preview only play HEVC in MP4 when tagged hvc1
             // (ffmpeg defaults to hev1, which macOS refuses).
@@ -244,10 +244,12 @@ enum FFmpegCommandBuilder {
         return ["aac", "ac3", "eac3", "mp3", "alac"].contains { c.contains($0) }
     }
 
-    /// Escape characters that are special inside an ffmpeg filtergraph path.
+    /// Escape a path for use, unquoted, as a filter option value. ffmpeg unescapes it
+    /// twice: first when splitting the filtergraph, then when splitting the options.
     private static func escapeFilterPath(_ path: String) -> String {
-        path.replacingOccurrences(of: "\\", with: "\\\\")
-            .replacingOccurrences(of: ":", with: "\\:")
-            .replacingOccurrences(of: "'", with: "\\'")
+        func escape(_ text: String, _ special: String) -> String {
+            text.map { special.contains($0) ? "\\\($0)" : String($0) }.joined()
+        }
+        return escape(escape(path, "\\':"), "\\'[],;")
     }
 }

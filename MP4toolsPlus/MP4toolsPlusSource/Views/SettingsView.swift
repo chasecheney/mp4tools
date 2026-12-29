@@ -45,9 +45,9 @@ struct GeneralSettingsView: View {
 
             Section("About") {
                 LabeledContent("Version", value: appVersion)
-                // Required attribution when distributing with FFmpeg (LGPL/GPL).
+                // Required attribution when distributing with FFmpeg (LGPL).
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("This software uses libraries from the FFmpeg project under the LGPLv2.1/GPLv2.")
+                    Text("This software uses libraries from the FFmpeg project under the LGPLv2.1.")
                         .font(.caption).foregroundStyle(.secondary)
                     Link("ffmpeg.org", destination: URL(string: "https://ffmpeg.org")!)
                         .font(.caption)
@@ -135,9 +135,6 @@ struct PresetForm: View {
                     ForEach(VideoTarget.allCases) { Text($0.label).tag($0) }
                 }
                 if draft.videoTarget != .passthru {
-                    Toggle("Hardware accelerated encoding", isOn: $draft.useHardwareAcceleration)
-                        .help("Use Apple VideoToolbox (GPU/ASIC) — much faster, slightly larger files")
-
                     LabeledContent("Bitrate (kbps)") {
                         TextField("", value: $draft.videoBitrate, format: .number)
                             .labelsHidden()
