@@ -177,6 +177,14 @@ struct Preset: Identifiable, Codable, Hashable {
                videoTarget: .h265, useHardwareAcceleration: true,
                videoBitrate: 18000, videoWidth: 3840,
                audioTargetStereo: .aac_stereo, audioTargetSurround: .aac_51,
+               subtitleMode: .mux, isOneStep: true),
+        // Re-encode to H.265 while keeping the source resolution (width 0) and
+        // letting the encoder pick quality-based rate control (bitrate 0), so it
+        // adapts to whatever resolution the input happens to be.
+        Preset(name: "H.265 (Source Resolution)",
+               videoTarget: .h265, useHardwareAcceleration: true,
+               videoBitrate: 0, videoWidth: 0,
+               audioTargetStereo: .aac_stereo, audioTargetSurround: .aac_51,
                subtitleMode: .mux, isOneStep: true)
     ]
 }
