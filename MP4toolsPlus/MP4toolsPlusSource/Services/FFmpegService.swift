@@ -64,7 +64,10 @@ actor FFmpegService {
 
         case .join(let additional):
             let dest = OutputNaming.uniqueURL(output)
-            let list = try writeConcatList(first: source.url, rest: additional)
+            // Keep the temporary concat list inside the destination directory so
+            // nothing this app writes is ever placed outside it; removed after use.
+            let list = try writeConcatList(first: source.url, rest: additional,
+                                           in: dest.deletingLastPathComponent())
             defer { try? FileManager.default.removeItem(at: list) }
             let args = FFmpegCommandBuilder.join(listFile: list, output: dest,
                                                  hevc: sourceIsHEVC)
@@ -140,14 +143,17 @@ actor FFmpegService {
         return "Processing failed. See the log for details."
     }
 
-    private func writeConcatList(first: URL, rest: [URL]) throws -> URL {
+    /// Write the ffmpeg concat list (a text file of input paths, not media) into
+    /// `directory` — the destination folder — so no job artifact ever lands
+    /// outside it. The caller removes it when the join finishes.
+    private func writeConcatList(first: URL, rest: [URL], in directory: URL) throws -> URL {
         let all = [first] + rest
         let body = all.map { "file '\($0.path.replacingOccurrences(of: "'", with: "'\\''"))'" }
             .joined(separator: "\n")
-        let tmp = FileManager.default.temporaryDirectory
-            .appendingPathComponent("concat-\(UUID().uuidString).txt")
-        try body.write(to: tmp, atomically: true, encoding: .utf8)
-        return tmp
+        let listURL = directory
+            .appendingPathComponent(".mp4tools-concat-\(UUID().uuidString).txt")
+        try body.write(to: listURL, atomically: true, encoding: .utf8)
+        return listURL
     }
 
     private static func elementaryExtension(for track: MediaTrack) -> String {
