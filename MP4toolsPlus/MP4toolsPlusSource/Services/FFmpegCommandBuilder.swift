@@ -165,26 +165,95 @@ enum FFmpegCommandBuilder {
         return args
     }
 
-    /// Split by maximum segment size (uses the segment muxer, stream copy).
-    static func splitBySize(input: URL, maxBytes: Int64, outputPattern: String,
-                            hevc: Bool = false) -> [String] {
-        ["-y", "-i", input.path,
-         "-c", "copy", "-map", "0"]
+    /// Where to cut so each piece stays within `maxBytes`, in seconds from the start.
+    /// `packetCSV` is ffprobe's `stream_index,pts_time,size,flags` listing. Lossless cuts
+    /// can only fall on keyframes of the reference stream (the video, if there is one).
+    static func splitTimes(packetCSV: String, referenceStream: Int, includedStreams: Set<Int>,
+                           maxBytes: Int64, startTime: Double) throws -> [Double] {
+        let limit = Int64(Double(maxBytes) * 0.99) - 16_384     // room for file headers
+        let perPacket: Int64 = 16                               // index entry for each packet
+        var times: [Double] = []
+        var piece: Int64 = 0        // bytes from the last cut to the latest keyframe
+        var pending: Int64 = 0      // bytes since the latest keyframe
+        var keyframe: Double?, cut: Double?
+        var tooBig = false
+
+        /// Everything since the latest keyframe is known: add it to this piece or start another.
+        func closeGroup() {
+            if pending > limit { tooBig = true }
+            if let cut, piece + pending > limit {
+                times.append(cut)
+                piece = pending
+            } else {
+                piece += pending
+            }
+            pending = 0
+        }
+        packetCSV.enumerateLines { line, _ in
+            let f = line.split(separator: ",", omittingEmptySubsequences: false)
+            guard f.count >= 4, let stream = Int(f[0]), includedStreams.contains(stream),
+                  let size = Int64(f[2]) else { return }
+            if stream == referenceStream, f[3].hasPrefix("K"), let time = Double(f[1]) {
+                closeGroup()
+                // Aim halfway between keyframes: ffmpeg cuts at the next one, and this
+                // tolerates small timestamp differences.
+                cut = keyframe.map { ($0 + time) / 2 - startTime }
+                keyframe = time
+            }
+            pending += size + perPacket
+        }
+        closeGroup()
+        if tooBig { throw SplitError.limitTooSmall }
+        if times.isEmpty { throw SplitError.alreadySmaller }
+        return times
+    }
+
+    enum SplitError: LocalizedError {
+        case limitTooSmall, alreadySmaller
+        var errorDescription: String? {
+            switch self {
+            case .limitTooSmall:
+                return "This video can't be split into pieces that small without re-encoding. Choose a larger size."
+            case .alreadySmaller:
+                return "This file already fits within the size you chose, so there's nothing to split."
+            }
+        }
+    }
+
+    /// Subtitle tracks MP4 can hold (as text). Image subtitles can't be copied into MP4.
+    private static func textSubtitles(_ input: MediaFile) -> [MediaTrack] {
+        input.tracks(of: .subtitle).filter {
+            ["subrip", "srt", "ass", "ssa", "webvtt", "mov_text", "text"].contains($0.codec.lowercased())
+        }
+    }
+
+    /// Streams kept when splitting: `video` specifier, all audio, and text subtitles.
+    private static func splitMaps(_ input: MediaFile, video: String) -> [String] {
+        ["-map", "0:\(video)?", "-map", "0:a?"]
+        + textSubtitles(input).flatMap { ["-map", "0:\($0.streamIndex)"] }
+        + ["-c", "copy", "-c:s", "mov_text"]
+    }
+
+    /// Split at the given times (uses the segment muxer, stream copy).
+    static func split(input: MediaFile, at times: [Double], outputPattern: String,
+                      hevc: Bool = false) -> [String] {
+        ["-y", "-i", input.url.path]
+        + splitMaps(input, video: "V")      // V: video without cover art
         + hevcTag(hevc)
         + ["-f", "segment",
-           "-fs", "\(maxBytes)",          // size limit per output file
+           "-segment_times", times.map { String(format: "%.6f", $0) }.joined(separator: ","),
            "-reset_timestamps", "1",
            outputPattern]
     }
 
     /// Trim a single segment by start/end time (lossless stream copy).
-    static func splitByTime(input: URL, start: Double, end: Double, output: URL,
+    static func splitByTime(input: MediaFile, start: Double, end: Double, output: URL,
                             hevc: Bool = false) -> [String] {
         ["-y",
          "-ss", String(format: "%.3f", start),
          "-to", String(format: "%.3f", end),
-         "-i", input.path,
-         "-c", "copy", "-map", "0"]
+         "-i", input.url.path]
+        + splitMaps(input, video: "v")
         + hevcTag(hevc)
         + [output.path]
     }

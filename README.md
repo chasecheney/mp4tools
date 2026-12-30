@@ -36,7 +36,7 @@ shasum -a 256 -c checksums-1.0.txt
 - **Presets** for one-step encoding (iPhone, Apple TV, remux) plus user-defined automated presets.
 - **Subtitles** — burn-in (hard) or mux (soft), from internal tracks or external `.srt` / `.ass` files.
 - **Split** by max segment size or by start/end time.
-- **Join** multiple files (lossless concat).
+- **Join** multiple matching files (lossless concat); files that don't match are flagged before you start.
 - **Extract** selected tracks as individual files.
 - **Adjust pixel aspect ratio** without re-encoding.
 

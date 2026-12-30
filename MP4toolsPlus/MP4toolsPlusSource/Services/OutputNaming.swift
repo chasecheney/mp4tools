@@ -50,22 +50,21 @@ enum OutputNaming {
     }
 
     /// Unique base for the segment muxer, which writes `<stem>_000.<ext>`,
-    /// `<stem>_001.<ext>`, … Bumps the stem until the first segment is free.
+    /// `<stem>_001.<ext>`, … Bumps the stem until no segments use it.
     static func uniqueSegmentBase(_ desired: URL) -> URL {
         let fm = FileManager.default
         let folder = desired.deletingLastPathComponent()
         let stem = desired.deletingPathExtension().lastPathComponent
         let ext = desired.pathExtension
 
-        func firstSegmentExists(for stem: String) -> Bool {
-            let first = folder.appendingPathComponent("\(stem)_000")
-                .appendingPathExtension(ext)
-            return fm.fileExists(atPath: first.path)
+        let existing = (try? fm.contentsOfDirectory(atPath: folder.path)) ?? []
+        func segmentsExist(for stem: String) -> Bool {
+            existing.contains { $0.hasPrefix("\(stem)_") && $0.hasSuffix(".\(ext)") }
         }
 
-        guard firstSegmentExists(for: stem) else { return desired }
+        guard segmentsExist(for: stem) else { return desired }
         var counter = 2
-        while firstSegmentExists(for: "\(stem)-\(counter)") { counter += 1 }
+        while segmentsExist(for: "\(stem)-\(counter)") { counter += 1 }
         return folder.appendingPathComponent("\(stem)-\(counter)")
             .appendingPathExtension(ext)
     }

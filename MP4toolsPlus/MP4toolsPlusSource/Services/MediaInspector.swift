@@ -19,6 +19,7 @@ actor MediaInspector {
             "-print_format", "json",
             "-show_format",
             "-show_streams",
+            "-show_data_hash", "md5",
             url.path
         ]
         let result = try await runner.run(executable: ffprobe, arguments: args)
@@ -47,6 +48,12 @@ actor MediaInspector {
                 channels: s.channels,
                 channelLayout: s.channel_layout,
                 sampleRate: s.sample_rate.flatMap(Int.init),
+                profile: s.profile,
+                pixelFormat: s.pix_fmt,
+                timeBase: s.time_base,
+                rotation: Int(s.side_data_list?.compactMap(\.rotation).first ?? 0),
+                configHash: s.extradata_hash,
+                isCoverArt: s.disposition?["attached_pic"] == 1,
                 // Default: pick first video, first audio, no subtitles.
                 isSelected: kind == .video || kind == .audio
             )
@@ -55,6 +62,7 @@ actor MediaInspector {
             url: url,
             tracks: tracks,
             durationSeconds: probe.format.duration.flatMap(Double.init),
+            startSeconds: probe.format.start_time.flatMap(Double.init),
             sizeBytes: probe.format.size.flatMap(Int64.init),
             formatName: probe.format.format_name
         )
@@ -78,6 +86,14 @@ private struct FFProbeOutput: Decodable {
         let sample_rate: String?
         let r_frame_rate: String?
         let tags: [String: String]?
+        let profile: String?
+        let pix_fmt: String?
+        let time_base: String?
+        let extradata_hash: String?
+        let disposition: [String: Int]?
+        let side_data_list: [SideData]?
+
+        struct SideData: Decodable { let rotation: Double? }
 
         /// ffprobe reports frame rate as a "num/den" string.
         var parsedFrameRate: Double? {
@@ -91,6 +107,7 @@ private struct FFProbeOutput: Decodable {
     struct Format: Decodable {
         let format_name: String?
         let duration: String?
+        let start_time: String?
         let size: String?
     }
 }

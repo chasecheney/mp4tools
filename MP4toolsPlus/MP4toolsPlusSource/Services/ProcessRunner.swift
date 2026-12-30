@@ -80,6 +80,29 @@ private final class OutputAccumulator: @unchecked Sendable {
     }
 }
 
+/// Running tools and unfinished output folders, so quitting mid-job leaves nothing behind.
+final class ActiveWork: @unchecked Sendable {
+    static let shared = ActiveWork()
+    private let lock = NSLock()
+    private var processes: [ObjectIdentifier: Process] = [:]
+    private var folders: Set<URL> = []
+
+    func add(_ process: Process) { lock.withLock { processes[ObjectIdentifier(process)] = process } }
+    func remove(_ process: Process) { lock.withLock { processes[ObjectIdentifier(process)] = nil } }
+    func add(_ folder: URL) { lock.withLock { _ = folders.insert(folder) } }
+    func remove(_ folder: URL) { lock.withLock { _ = folders.remove(folder) } }
+
+    /// Stop everything and delete unfinished output. Call only when the app is quitting.
+    func abandonAll() {
+        let (running, unfinished) = lock.withLock { (Array(processes.values), folders) }
+        for process in running where process.isRunning {
+            kill(process.processIdentifier, SIGKILL)    // its output is about to be deleted
+            process.waitUntilExit()
+        }
+        for folder in unfinished { try? FileManager.default.removeItem(at: folder) }
+    }
+}
+
 /// Runs external command-line tools off the main thread.
 actor ProcessRunner {
 
@@ -100,34 +123,50 @@ actor ProcessRunner {
 
         let accumulator = OutputAccumulator(onStderrLine: onStderrLine)
 
-        stderrPipe.fileHandleForReading.readabilityHandler = { handle in
-            let chunk = handle.availableData
-            guard !chunk.isEmpty else { return }
-            accumulator.appendStderr(chunk)
+        // Finished means: the process exited and both pipes were read to the end.
+        // (Stopping at exit alone could lose the last of a long output.)
+        let finished = DispatchGroup()
+        func read(_ pipe: Pipe, _ consume: @escaping @Sendable (Data) -> Void) {
+            finished.enter()
+            pipe.fileHandleForReading.readabilityHandler = { handle in
+                let chunk = handle.availableData
+                if chunk.isEmpty {
+                    handle.readabilityHandler = nil
+                    finished.leave()
+                } else {
+                    consume(chunk)
+                }
+            }
         }
-        stdoutPipe.fileHandleForReading.readabilityHandler = { handle in
-            let chunk = handle.availableData
-            guard !chunk.isEmpty else { return }
-            accumulator.appendStdout(chunk)
-        }
+        // Set before launch, so a very quick exit isn't missed.
+        finished.enter()
+        process.terminationHandler = { _ in finished.leave() }
 
+        if Task.isCancelled {
+            process.terminationHandler = nil
+            finished.leave()
+            throw ProcessRunnerError.cancelled
+        }
         do {
             try process.run()
         } catch {
+            process.terminationHandler = nil
+            finished.leave()
             throw ProcessRunnerError.launchFailed(error.localizedDescription)
         }
+        read(stderrPipe, accumulator.appendStderr)
+        read(stdoutPipe, accumulator.appendStdout)
+        ActiveWork.shared.add(process)
+        defer { ActiveWork.shared.remove(process) }
 
         // Wait for completion without blocking the actor thread.
         await withTaskCancellationHandler {
             await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
-                process.terminationHandler = { _ in cont.resume() }
+                finished.notify(queue: .global()) { cont.resume() }
             }
         } onCancel: {
             process.terminate()
         }
-
-        stderrPipe.fileHandleForReading.readabilityHandler = nil
-        stdoutPipe.fileHandleForReading.readabilityHandler = nil
 
         if Task.isCancelled { throw ProcessRunnerError.cancelled }
 

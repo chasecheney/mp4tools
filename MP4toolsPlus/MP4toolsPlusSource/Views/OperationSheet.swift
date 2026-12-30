@@ -31,6 +31,9 @@ struct OperationSheet: View {
     @State private var parNum = 1
     @State private var parDen = 1
     @State private var joinURLs: [URL] = []
+    /// Why a file can't be joined, once checked. Files not listed are fine.
+    @State private var joinProblems: [URL: String] = [:]
+    @State private var joinChecking = 0
 
     /// Parsed start/end times in seconds, or nil when the text is invalid.
     private var startSeconds: Double? { Self.parseTimecode(startText) }
@@ -83,7 +86,7 @@ struct OperationSheet: View {
         VStack(alignment: .leading) {
             Text("Maximum size per segment: \(Int(maxMB)) MB")
             Slider(value: $maxMB, in: 50...4000, step: 50)
-            Text("Splits without re-encoding. Output: name_000.mp4, name_001.mp4…")
+            Text("Splits without re-encoding, so pieces end at the nearest keyframe within the limit. Output: name_000.mp4, name_001.mp4…")
                 .font(.caption).foregroundStyle(.secondary)
         }
     }
@@ -132,10 +135,34 @@ struct OperationSheet: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("These files will be appended after \(file.displayName):")
                 .font(.callout)
-            ForEach(joinURLs, id: \.self) { Text("• \($0.lastPathComponent)").font(.caption) }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(Array(joinURLs.enumerated()), id: \.offset) { index, url in
+                        joinRow(index: index, url: url)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(maxHeight: 160)
             Button("Add Files to Join…") { addJoinFiles() }
-            Text("All inputs must share the same codecs for lossless joining.")
+            Text("Files must match in format, size and timing to be joined without re-encoding.")
                 .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private func joinRow(index: Int, url: URL) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Button { joinURLs.remove(at: index) } label: { Image(systemName: "minus.circle") }
+                .buttonStyle(.plain)
+                .help("Remove from the list")
+                .accessibilityLabel("Remove \(url.lastPathComponent)")
+            VStack(alignment: .leading, spacing: 2) {
+                Text(url.lastPathComponent).font(.caption)
+                if let problem = joinProblems[url] {
+                    Label("Can't be joined: \(problem)", systemImage: "exclamationmark.triangle.fill")
+                        .font(.caption).foregroundStyle(.orange)
+                }
+            }
         }
     }
 
@@ -200,7 +227,20 @@ struct OperationSheet: View {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = true
         panel.allowedContentTypes = LibraryViewModel.acceptedTypes
-        if panel.runModal() == .OK { joinURLs.append(contentsOf: panel.urls) }
+        guard panel.runModal() == .OK else { return }
+        joinURLs.append(contentsOf: panel.urls)
+        joinChecking += 1
+        Task {
+            defer { joinChecking -= 1 }
+            let inspector = MediaInspector()
+            for url in panel.urls {
+                do {
+                    joinProblems[url] = liveFile.joinProblem(with: try await inspector.inspect(url: url))
+                } catch {
+                    joinProblems[url] = error.localizedDescription
+                }
+            }
+        }
     }
 
     // MARK: - Timecode helpers
@@ -237,7 +277,8 @@ struct OperationSheet: View {
             guard let s = startSeconds, let e = endSeconds else { return false }
             return e > s
         case .join:
-            return !joinURLs.isEmpty
+            return !joinURLs.isEmpty && joinChecking == 0
+                && joinURLs.allSatisfy { joinProblems[$0] == nil }
         default:
             return true
         }

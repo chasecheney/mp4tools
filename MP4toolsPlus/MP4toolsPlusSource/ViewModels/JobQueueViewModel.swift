@@ -18,6 +18,12 @@ final class JobQueueViewModel: ObservableObject {
     private let engine = FFmpegService()
     private var runningTask: Task<Void, Never>?
 
+    init() {
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.willTerminateNotification, object: nil, queue: nil
+        ) { _ in ActiveWork.shared.abandonAll() }
+    }
+
     /// Enqueue a job and start the queue if idle.
     func enqueue(source: MediaFile,
                  operation: Operation,
@@ -70,7 +76,7 @@ final class JobQueueViewModel: ObservableObject {
                 }
                 // Reflect the path actually written (may carry a -2/-3 suffix).
                 job.status = .completed(outputURL: finalURL)
-            } catch is CancellationError {
+            } catch where Task.isCancelled || error is CancellationError {
                 job.status = .cancelled
             } catch {
                 job.status = .failed(message: error.localizedDescription)
