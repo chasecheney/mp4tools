@@ -54,6 +54,10 @@ actor MediaInspector {
                 rotation: Int(s.side_data_list?.compactMap(\.rotation).first ?? 0),
                 configHash: s.extradata_hash,
                 isCoverArt: s.disposition?["attached_pic"] == 1,
+                averageFrameRate: s.averageFrameRate,
+                colorSpace: s.color_space,
+                colorTransfer: s.color_transfer,
+                endSeconds: s.endSeconds,
                 // Default: pick first video, first audio, no subtitles.
                 isSelected: kind == .video || kind == .audio
             )
@@ -85,6 +89,11 @@ private struct FFProbeOutput: Decodable {
         let channel_layout: String?
         let sample_rate: String?
         let r_frame_rate: String?
+        let avg_frame_rate: String?
+        let color_space: String?
+        let color_transfer: String?
+        let start_time: String?
+        let duration: String?
         let tags: [String: String]?
         let profile: String?
         let pix_fmt: String?
@@ -96,11 +105,25 @@ private struct FFProbeOutput: Decodable {
         struct SideData: Decodable { let rotation: Double? }
 
         /// ffprobe reports frame rate as a "num/den" string.
-        var parsedFrameRate: Double? {
-            guard let r = r_frame_rate else { return nil }
+        var parsedFrameRate: Double? { Self.rate(r_frame_rate) }
+        var averageFrameRate: Double? { Self.rate(avg_frame_rate) }
+
+        private static func rate(_ text: String?) -> Double? {
+            guard let r = text else { return nil }
             let parts = r.split(separator: "/").compactMap { Double($0) }
-            guard parts.count == 2, parts[1] != 0 else { return nil }
+            guard parts.count == 2, parts[0] > 0, parts[1] != 0 else { return nil }
             return parts[0] / parts[1]
+        }
+
+        /// MKV keeps each track's end time in a DURATION tag ("00:01:02.500000000").
+        var endSeconds: Double? {
+            if let length = duration.flatMap(Double.init) {
+                return length + (start_time.flatMap(Double.init) ?? 0)
+            }
+            guard let tag = tags?.first(where: { $0.key.uppercased().hasPrefix("DURATION") })?.value
+            else { return nil }
+            let parts = tag.split(separator: ":").compactMap { Double($0) }
+            return parts.count == 3 ? parts[0] * 3600 + parts[1] * 60 + parts[2] : nil
         }
     }
 

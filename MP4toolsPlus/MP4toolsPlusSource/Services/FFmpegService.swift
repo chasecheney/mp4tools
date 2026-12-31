@@ -25,6 +25,7 @@ actor FFmpegService {
                  selectedTracks: [MediaTrack],
                  output: URL,
                  externalSubtitles: [ExternalSubtitle] = [],
+                 stage: @Sendable @escaping (String) -> Void = { _ in },
                  progress: @Sendable @escaping (Double) -> Void) async throws -> URL {
 
         let ffmpeg = try BinaryLocator.ffmpeg
@@ -105,6 +106,11 @@ actor FFmpegService {
             try await runReporting(ffmpeg, args, duration, progress)
             return try publish(temp, as: output)
 
+        case .reencodeJoin(let clips, let settings):
+            try await reencodeJoin(clips, settings, ffmpeg: ffmpeg, work: work, output: temp,
+                                   stage: stage, progress: progress)
+            return try publish(temp, as: output)
+
         case .extractTracks(let trackIDs):
             let toExtract = selectedTracks.filter { trackIDs.contains($0.id) }
             var extracted: [URL] = []
@@ -137,6 +143,96 @@ actor FFmpegService {
     struct JoinError: LocalizedError {
         let message: String
         var errorDescription: String? { message }
+    }
+
+    /// Convert each clip to the shared format inside `work`, then join them into `output`.
+    private func reencodeJoin(_ clips: [MediaFile], _ settings: ReencodeJoinSettings,
+                              ffmpeg: URL, work: URL, output: URL,
+                              stage: @Sendable @escaping (String) -> Void,
+                              progress: @Sendable @escaping (Double) -> Void) async throws {
+        let rate = settings.rate(firstClip: clips.first)
+        var plan: [(clip: MediaFile, video: MediaTrack, frames: Int)] = []
+        for clip in clips {
+            guard let video = clip.mainVideo else {
+                throw JoinError(message: "\(clip.displayName) has no video.")
+            }
+            var duration = clip.clipDuration
+            if duration == nil { duration = try await measureDuration(of: clip, ffmpeg: ffmpeg) }
+            guard let duration else {
+                throw JoinError(message: "Couldn't tell how long \(clip.displayName) is.")
+            }
+            plan.append((clip, video, max(1, Int((duration * rate.fps).rounded()))))
+        }
+        let totalFrames = plan.reduce(0) { $0 + $1.frames }
+        guard totalFrames > 0 else { throw JoinError(message: "There are no clips to join.") }
+        let seconds = Double(totalFrames) / rate.fps
+
+        let needed = settings.workingBytes(duration: seconds)
+        if let free = Self.freeSpace(at: work), free < needed {
+            func text(_ bytes: Int64) -> String {
+                ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+            }
+            throw JoinError(message: "Not enough disk space. This needs about \(text(needed)) "
+                + "free while it runs, and only \(text(free)) is available.")
+        }
+
+        // Converting takes nearly all the time, so it gets 95% of the progress bar.
+        var converted: [URL] = []
+        var framesDone = 0
+        for (i, item) in plan.enumerated() {
+            stage("Clip \(i + 1) of \(plan.count): \(item.clip.displayName)")
+            let file = work.appendingPathComponent(String(format: "clip-%05d.mov", i + 1))
+            let args = FFmpegCommandBuilder.normalize(
+                clip: item.clip, video: item.video, frames: item.frames,
+                settings: settings, rate: rate, output: file)
+            let before = Double(framesDone), share = Double(item.frames)
+            do {
+                try await runReporting(ffmpeg, args, share / rate.fps) { p in
+                    progress((before + p * share) / Double(totalFrames) * 0.95)
+                }
+            } catch let error as ProcessRunnerError {
+                throw error
+            } catch {
+                throw JoinError(message:
+                    "\(item.clip.displayName) couldn't be converted: \(error.localizedDescription)")
+            }
+            framesDone += item.frames
+            converted.append(file)
+        }
+
+        stage("Joining \(plan.count) clips")
+        let list = try writeConcatList(first: converted[0], rest: Array(converted.dropFirst()),
+                                       in: work)
+        let chapters = work.appendingPathComponent("chapters.txt")
+        try FFmpegCommandBuilder.chapterMetadata(
+            titles: plan.map { $0.clip.url.deletingPathExtension().lastPathComponent },
+            frames: plan.map(\.frames), rate: rate)
+            .write(to: chapters, atomically: true, encoding: .utf8)
+        let args = FFmpegCommandBuilder.joinConverted(
+            listFile: list, chapterFile: chapters, settings: settings, rate: rate, output: output)
+        try await runReporting(ffmpeg, args, seconds) { progress(0.95 + $0 * 0.05) }
+    }
+
+    /// Read a whole file to find its length, for formats that don't store it
+    /// (such as WEBM recorded in a browser).
+    private func measureDuration(of clip: MediaFile, ffmpeg: URL) async throws -> Double? {
+        let result = try await runner.run(executable: ffmpeg, arguments: [
+            "-i", clip.url.path, "-map", "0:V:0", "-map", "0:a:0?", "-c", "copy",
+            "-f", "null", "-"])
+        guard result.didSucceed,
+              let last = result.standardError.range(of: "time=", options: .backwards),
+              let seconds = Self.parseProgressTime(String(result.standardError[last.lowerBound...])),
+              seconds > 0 else { return nil }
+        return seconds
+    }
+
+    /// Free space on the volume, or nil if it can't be read.
+    private static func freeSpace(at url: URL) -> Int64? {
+        let values = try? url.resourceValues(forKeys: [
+            .volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey])
+        // Network and external drives can report 0 for "important usage".
+        if let free = values?.volumeAvailableCapacityForImportantUsage, free > 0 { return free }
+        return values?.volumeAvailableCapacity.map(Int64.init)
     }
 
     /// Read the file's packet sizes and work out where to cut it.

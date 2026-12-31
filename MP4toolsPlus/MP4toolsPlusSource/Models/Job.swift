@@ -15,6 +15,8 @@ enum Operation: Codable, Hashable {
     case splitBySize(maxBytes: Int64)
     case splitByTime(start: Double, end: Double)
     case join(additional: [URL])
+    /// Re-encode every clip to one format, then join them in order.
+    case reencodeJoin(clips: [MediaFile], settings: ReencodeJoinSettings)
     case extractTracks(trackIDs: [UUID])
     case adjustPAR(numerator: Int, denominator: Int)
 
@@ -24,6 +26,8 @@ enum Operation: Codable, Hashable {
         case .splitBySize:        return "Split by size"
         case .splitByTime:        return "Split by time"
         case .join:               return "Join"
+        case .reencodeJoin(let clips, let settings):
+            return "Re-encode & Join · \(clips.count) clips · \(settings.summary)"
         case .extractTracks:      return "Extract tracks"
         case .adjustPAR:          return "Adjust pixel aspect ratio"
         }
@@ -58,6 +62,8 @@ final class Job: Identifiable, ObservableObject {
     let externalSubtitles: [ExternalSubtitle]
 
     @Published var status: JobStatus = .queued
+    /// Current step of a multi-step job, e.g. "Clip 3 of 12".
+    @Published var stage: String?
 
     init(source: MediaFile, operation: Operation, outputURL: URL,
          selectedTracks: [MediaTrack], externalSubtitles: [ExternalSubtitle] = []) {

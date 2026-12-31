@@ -11,15 +11,26 @@ import AppKit
 import Combine
 import UniformTypeIdentifiers
 
-/// Top-level tabs: single-file Convert and folder Batch. Both share the app's
-/// job queue (injected from the App) so progress shows in either tab's tray.
+/// Top-level tabs: single-file Convert, folder Batch, and Re-encode & Join. They share the
+/// app's job queue (injected from the App) so progress shows in every tab's tray.
 struct RootView: View {
+    @EnvironmentObject private var jobQueue: JobQueueViewModel
+
     var body: some View {
         TabView {
             ContentView()
                 .tabItem { Label("Convert", systemImage: "film") }
             BatchView()
                 .tabItem { Label("Batch", systemImage: "square.stack.3d.up.fill") }
+            ReencodeJoinView()
+                .tabItem { Label("Re-encode & Join", systemImage: "rectangle.stack.badge.play") }
+        }
+        .alert("Something went wrong",
+               isPresented: Binding(get: { jobQueue.alertMessage != nil },
+                                    set: { if !$0 { jobQueue.alertMessage = nil } })) {
+            Button("OK", role: .cancel) { jobQueue.alertMessage = nil }
+        } message: {
+            Text(jobQueue.alertMessage ?? "")
         }
     }
 }
@@ -67,13 +78,6 @@ struct ContentView: View {
         // Accept drops anywhere in the window.
         .onDrop(of: [.fileURL], isTargeted: nil) { providers in
             handleDrop(providers)
-        }
-        .alert("Something went wrong",
-               isPresented: Binding(get: { jobQueue.alertMessage != nil },
-                                    set: { if !$0 { jobQueue.alertMessage = nil } })) {
-            Button("OK", role: .cancel) { jobQueue.alertMessage = nil }
-        } message: {
-            Text(jobQueue.alertMessage ?? "")
         }
     }
 

@@ -29,25 +29,12 @@
 		D9D3D73A2FD89A5F00DFFBAB /* BinaryLocator.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9D3D7122FD89A5F00DFFBAB /* BinaryLocator.swift */; };
 		D9D3D73B2FD89A5F00DFFBAB /* Preset.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9D3D70D2FD89A5F00DFFBAB /* Preset.swift */; };
 		D9D3D73C2FD89A5F00DFFBAB /* PresetStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9D3D71B2FD89A5F00DFFBAB /* PresetStore.swift */; };
+		D9E1051A12FF000000000000 /* ReencodeJoin.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9E1050A12FF000000000000 /* ReencodeJoin.swift */; };
+		D9E1051A22FF000000000000 /* ReencodeJoinView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9E1050A22FF000000000000 /* ReencodeJoinView.swift */; };
 		D9FF00000000000000000001 /* ffmpeg in Embed ffmpeg */ = {isa = PBXBuildFile; fileRef = D9FF00000000000000000004 /* ffmpeg */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 		D9FF00000000000000000002 /* ffprobe in Embed ffmpeg */ = {isa = PBXBuildFile; fileRef = D9FF00000000000000000005 /* ffprobe */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 		D9FF00000000000000000003 /* licenses in Resources */ = {isa = PBXBuildFile; fileRef = D9FF00000000000000000006 /* licenses */; };
 /* End PBXBuildFile section */
-
-/* Begin PBXCopyFilesBuildPhase section */
-		D9FF00000000000000000008 /* Embed ffmpeg */ = {
-			isa = PBXCopyFilesBuildPhase;
-			buildActionMask = 2147483647;
-			dstPath = Contents/Helpers;
-			dstSubfolderSpec = 1;
-			files = (
-				D9FF00000000000000000001 /* ffmpeg in Embed ffmpeg */,
-				D9FF00000000000000000002 /* ffprobe in Embed ffmpeg */,
-			);
-			name = "Embed ffmpeg";
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXContainerItemProxy section */
 		D9C4A4712FD89968007061D4 /* PBXContainerItemProxy */ = {
@@ -65,6 +52,21 @@
 			remoteInfo = MP4toolsPlus;
 		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		D9FF00000000000000000008 /* Embed ffmpeg */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = Contents/Helpers;
+			dstSubfolderSpec = 1;
+			files = (
+				D9FF00000000000000000001 /* ffmpeg in Embed ffmpeg */,
+				D9FF00000000000000000002 /* ffprobe in Embed ffmpeg */,
+			);
+			name = "Embed ffmpeg";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		D9C4A45F2FD89967007061D4 /* MP4toolsPlus.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MP4toolsPlus.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -93,6 +95,8 @@
 		D9D3D7222FD89A5F00DFFBAB /* OperationSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OperationSheet.swift; sourceTree = "<group>"; };
 		D9D3D7232FD89A5F00DFFBAB /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		D9D3D7242FD89A5F00DFFBAB /* TrackTableView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackTableView.swift; sourceTree = "<group>"; };
+		D9E1050A12FF000000000000 /* ReencodeJoin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReencodeJoin.swift; sourceTree = "<group>"; };
+		D9E1050A22FF000000000000 /* ReencodeJoinView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReencodeJoinView.swift; sourceTree = "<group>"; };
 		D9FF00000000000000000004 /* ffmpeg */ = {isa = PBXFileReference; lastKnownFileType = "compiled.mach-o.executable"; path = ffmpeg; sourceTree = "<group>"; };
 		D9FF00000000000000000005 /* ffprobe */ = {isa = PBXFileReference; lastKnownFileType = "compiled.mach-o.executable"; path = ffprobe; sourceTree = "<group>"; };
 		D9FF00000000000000000006 /* licenses */ = {isa = PBXFileReference; lastKnownFileType = folder; path = licenses; sourceTree = "<group>"; };
@@ -191,6 +195,7 @@
 				D9D3D70B2FD89A5F00DFFBAB /* Job.swift */,
 				D9D3D70C2FD89A5F00DFFBAB /* MediaModels.swift */,
 				D9D3D70D2FD89A5F00DFFBAB /* Preset.swift */,
+				D9E1050A12FF000000000000 /* ReencodeJoin.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -236,6 +241,7 @@
 				D9D3D7202FD89A5F00DFFBAB /* JobTrayView.swift */,
 				D9D3D7212FD89A5F00DFFBAB /* LibrarySidebar.swift */,
 				D9D3D7222FD89A5F00DFFBAB /* OperationSheet.swift */,
+				D9E1050A22FF000000000000 /* ReencodeJoinView.swift */,
 				D9D3D7232FD89A5F00DFFBAB /* SettingsView.swift */,
 				D9D3D7242FD89A5F00DFFBAB /* TrackTableView.swift */,
 			);
@@ -430,12 +436,14 @@
 				D9D3D7332FD89A5F00DFFBAB /* LibraryViewModel.swift in Sources */,
 				D9D3D7342FD89A5F00DFFBAB /* FFmpegService.swift in Sources */,
 				D9D3D7352FD89A5F00DFFBAB /* OperationSheet.swift in Sources */,
+				D9E1051A22FF000000000000 /* ReencodeJoinView.swift in Sources */,
 				D9D3D7362FD89A5F00DFFBAB /* TrackTableView.swift in Sources */,
 				D9D3D7372FD89A5F00DFFBAB /* Job.swift in Sources */,
 				D9D3D7382FD89A5F00DFFBAB /* OutputNaming.swift in Sources */,
 				D9D3D7392FD89A5F00DFFBAB /* JobTrayView.swift in Sources */,
 				D9D3D73A2FD89A5F00DFFBAB /* BinaryLocator.swift in Sources */,
 				D9D3D73B2FD89A5F00DFFBAB /* Preset.swift in Sources */,
+				D9E1051A12FF000000000000 /* ReencodeJoin.swift in Sources */,
 				D9D3D73C2FD89A5F00DFFBAB /* PresetStore.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -508,7 +516,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 14.6;
-				MARKETING_VERSION = 1.0.5;
+				MARKETING_VERSION = 1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = cheneydotcom.MP4toolsPlus;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -570,7 +578,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 14.6;
-				MARKETING_VERSION = 1.0.5;
+				MARKETING_VERSION = 1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = cheneydotcom.MP4toolsPlus;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";

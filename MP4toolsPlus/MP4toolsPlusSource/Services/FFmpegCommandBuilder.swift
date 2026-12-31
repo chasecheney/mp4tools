@@ -268,6 +268,93 @@ enum FFmpegCommandBuilder {
         + [output.path]
     }
 
+    // MARK: Re-encode & Join
+
+    /// Convert one clip to the shared format, `frames` frames long: scaled to fit, centered
+    /// on black, with the main audio track (or silence) cut or padded to the same length.
+    /// Audio stays uncompressed here; `joinConverted` encodes it once for the whole video,
+    /// because encoding each clip separately would leave a small gap at every join.
+    static func normalize(clip: MediaFile, video: MediaTrack, frames: Int,
+                          settings: ReencodeJoinSettings, rate: ReencodeJoinSettings.Rate,
+                          output: URL) -> [String] {
+        let (w, h) = settings.size
+        var scale = "scale=w=\(w):h=\(h):force_original_aspect_ratio=decrease"
+            + ":force_divisible_by=2:reset_sar=1"
+            + ":out_color_matrix=bt709:out_range=tv:out_primaries=bt709:out_transfer=bt709"
+        if ["smpte2084", "arib-std-b67"].contains(video.colorTransfer ?? "") {
+            scale += ":intent=perceptual"           // HDR: keep highlights instead of clipping
+        }
+        if [nil, "unknown"].contains(video.colorSpace), (video.height ?? 0) >= 720 {
+            scale += ":in_color_matrix=bt709"       // untagged HD; ffmpeg would assume SD color
+        }
+        let videoFilter = [
+            "bwdif=mode=send_frame:deint=interlaced",
+            scale,
+            "pad=\(w):\(h):(ow-iw)/2:(oh-ih)/2:black",
+            "setsar=1",
+            "fps=\(rate.num)/\(rate.den):start_time=0",
+            "tpad=stop=-1:stop_mode=clone",         // hold the last frame if audio runs longer
+            "format=yuv420p"
+        ].joined(separator: ",")
+        let samples = Int((Double(frames) / rate.fps * 48_000).rounded())
+        let audioFilter = "aresample=48000:async=1:first_pts=0"
+            + ",aformat=sample_fmts=s16:channel_layouts=\(settings.audio.layout)"
+            + ",apad=whole_len=\(samples),atrim=end_sample=\(samples)"
+
+        var args = ["-y", "-i", clip.url.path]
+        if clip.mainAudio == nil {
+            args += ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=\(settings.audio.layout)"]
+        }
+        args += ["-map", "0:\(video.streamIndex)",
+                 "-map", clip.mainAudio.map { "0:\($0.streamIndex)" } ?? "1:a",
+                 "-map_metadata", "-1", "-map_chapters", "-1",
+                 "-vf", videoFilter, "-af", audioFilter,
+                 "-c:v", settings.videoTarget.encoder ?? "hevc_videotoolbox",
+                 "-b:v", "\(settings.videoBitrate)k",
+                 "-g", "\(Int((rate.fps * 2).rounded()))", "-bf", "0",
+                 "-frames:v", "\(frames)",
+                 "-video_track_timescale", "\(timescale(rate))",
+                 "-c:a", "pcm_s16le"]
+        return args + hevcTag(settings.videoTarget == .h265) + [output.path]
+    }
+
+    /// ffmpeg metadata file with one chapter per clip, starting on the clip's first frame.
+    static func chapterMetadata(titles: [String], frames: [Int],
+                                rate: ReencodeJoinSettings.Rate) -> String {
+        var text = ";FFMETADATA1\n"
+        var start = 0
+        for (title, count) in zip(titles, frames) {
+            let escaped = title.map { "=;#\\\n".contains($0) ? "\\\($0)" : String($0) }.joined()
+            text += "[CHAPTER]\nTIMEBASE=\(rate.den)/\(rate.num)\n"
+                + "START=\(start)\nEND=\(start + count)\ntitle=\(escaped)\n"
+            start += count
+        }
+        return text
+    }
+
+    /// Join clips made by `normalize`: the video is copied, the audio is encoded, and
+    /// chapters are read from `chapterFile`.
+    static func joinConverted(listFile: URL, chapterFile: URL, settings: ReencodeJoinSettings,
+                              rate: ReencodeJoinSettings.Rate, output: URL) -> [String] {
+        ["-y", "-f", "concat", "-safe", "0", "-i", listFile.path,
+         "-f", "ffmetadata", "-i", chapterFile.path,
+         "-map", "0:v:0", "-map", "0:a:0",
+         // Not with "-map_metadata -1": that would drop the chapter titles too.
+         "-map_chapters", "1",
+         "-c:v", "copy",
+         // Number the frames evenly, removing rounding differences where clips meet.
+         "-bsf:v", "setts=ts=N*\(timescale(rate) / rate.num * rate.den)",
+         "-video_track_timescale", "\(timescale(rate))",
+         "-c:a", settings.audio.codec, "-b:a", "\(settings.audioBitrate)k",
+         "-ac", "\(settings.audio.channels)"]
+        + hevcTag(settings.videoTarget == .h265)
+        + ["-movflags", "+faststart", output.path]
+    }
+
+    private static func timescale(_ rate: ReencodeJoinSettings.Rate) -> Int {
+        rate.den == 1 ? rate.num * 1000 : rate.num
+    }
+
     /// Extract chosen tracks into individual elementary files.
     static func extract(input: URL, track: MediaTrack, output: URL) -> [String] {
         ["-y", "-i", input.path,

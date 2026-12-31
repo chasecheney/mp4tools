@@ -66,7 +66,8 @@ final class JobQueueViewModel: ObservableObject {
                     operation: job.operation,
                     selectedTracks: job.selectedTracks,
                     output: job.outputURL,
-                    externalSubtitles: job.externalSubtitles
+                    externalSubtitles: job.externalSubtitles,
+                    stage: { text in Task { @MainActor in job.stage = text } }
                 ) { fraction in
                     Task { @MainActor in
                         if case .running = job.status {

@@ -37,6 +37,7 @@ shasum -a 256 -c checksums-1.0.txt
 - **Subtitles** — burn-in (hard) or mux (soft), from internal tracks or external `.srt` / `.ass` files.
 - **Split** by max segment size or by start/end time.
 - **Join** multiple matching files (lossless concat); files that don't match are flagged before you start.
+- **Re-encode & Join** a folder or a set of videos that don't match: every clip is converted to one resolution, aspect ratio, frame rate and audio format (with black bars or silence added where needed), then joined in the order you choose, with a chapter for each clip.
 - **Extract** selected tracks as individual files.
 - **Adjust pixel aspect ratio** without re-encoding.
 
@@ -68,6 +69,7 @@ MP4toolsPlus/
 │   ├── DetailView.swift          // preview, presets, actions
 │   ├── TrackTableView.swift      // per-track checkboxes
 │   ├── OperationSheet.swift      // split / join / extract / PAR
+│   ├── ReencodeJoinView.swift    // Re-encode & Join tab
 │   ├── JobTrayView.swift         // live progress tray
 │   └── SettingsView.swift        // ⌘, Settings + preset editor
 └── Resources/
@@ -80,7 +82,7 @@ MP4toolsPlus/
 - **Concurrency.** All external-tool work happens in actors (`ProcessRunner`, `MediaInspector`, `FFmpegService`) using `async/await`. View models are `@MainActor` so UI state mutations are safe.
 - **Progress.** `FFmpegService` parses `time=` from ffmpeg's stderr and divides by the probed duration to emit a 0–1 fraction.
 - **Testability.** `FFmpegCommandBuilder` is pure (no I/O), so the argument vectors for every operation can be unit-tested directly.
-- **Lossless by default.** Conversions and split/join/extract use `-c copy` unless a preset asks to re-encode or subtitles need burning in.
+- **Lossless by default.** Conversions and split/join/extract use `-c copy` unless a preset asks to re-encode or subtitles need burning in. Re-encode & Join always re-encodes.
 
 ## Requirements & setup
 

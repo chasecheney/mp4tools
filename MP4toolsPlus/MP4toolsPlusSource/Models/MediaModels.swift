@@ -55,6 +55,13 @@ struct MediaTrack: Identifiable, Codable, Hashable {
     /// Cover art, stored as a one-frame video stream.
     let isCoverArt: Bool
 
+    // Details used when re-encoding clips to one format
+    let averageFrameRate: Double?
+    let colorSpace: String?
+    let colorTransfer: String?
+    /// Timestamp at which the track ends, if known.
+    let endSeconds: Double?
+
     /// Whether the user has selected this track for processing.
     var isSelected: Bool
 
@@ -84,6 +91,10 @@ struct MediaTrack: Identifiable, Codable, Hashable {
          rotation: Int = 0,
          configHash: String? = nil,
          isCoverArt: Bool = false,
+         averageFrameRate: Double? = nil,
+         colorSpace: String? = nil,
+         colorTransfer: String? = nil,
+         endSeconds: Double? = nil,
          isSelected: Bool = true,
          audioConversion: AudioTarget = .copy,
          customTitle: String? = nil) {
@@ -105,6 +116,10 @@ struct MediaTrack: Identifiable, Codable, Hashable {
         self.rotation = rotation
         self.configHash = configHash
         self.isCoverArt = isCoverArt
+        self.averageFrameRate = averageFrameRate
+        self.colorSpace = colorSpace
+        self.colorTransfer = colorTransfer
+        self.endSeconds = endSeconds
         self.isSelected = isSelected
         self.audioConversion = audioConversion
         self.customTitle = customTitle ?? title ?? ""

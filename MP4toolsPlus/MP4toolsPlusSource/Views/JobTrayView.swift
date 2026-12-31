@@ -54,6 +54,10 @@ private struct JobRow: View {
                 if case .running(let p) = job.status {
                     ProgressView(value: p)
                         .progressViewStyle(.linear)
+                    if let stage = job.stage {
+                        Text(stage).font(.caption).foregroundStyle(.secondary)
+                            .lineLimit(1).truncationMode(.middle)
+                    }
                 }
                 if case .failed(let m) = job.status {
                     Text(m).font(.caption).foregroundStyle(.red).lineLimit(2)
