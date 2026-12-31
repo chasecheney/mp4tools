@@ -8,23 +8,14 @@ A native macOS app (Swift + SwiftUI) for fast, mostly-lossless video processing 
 
 Grab the `.dmg` from the latest release, open it, and drag **MP4toolsPlus** to your Applications folder. The app is signed with an Apple Developer ID and notarized by Apple, so it opens with no security warnings. ffmpeg is bundled — nothing else to install.
 
-**Requirements:** macOS 14 (Sonoma) or later, Apple Silicon.
+**Requirements:** macOS 14.6 or later, Apple Silicon.
 
-### Which edition?
+The in-app preview plays MP4, MOV, MKV, AVI, WEBM and more. MP4tools+ includes FFmpeg and VLCKit under the LGPL; see [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md).
 
-Two builds are published per release — pick one:
-
-| Edition | In-app video preview plays | Download size |
-| --- | --- | --- |
-| **Standard** (`MP4toolsPlus-x.y.dmg`) | MP4 / MOV (native macOS playback) | small |
-| **VLC** (`MP4toolsPlus-x.y-vlc.dmg`) | MP4, **MKV, AVI, WEBM** and more (bundles VLCKit) | much larger (~150–250 MB) |
-
-Both editions convert/split/join/extract every supported input format identically — the only difference is what the **preview window** can play back. Choose **VLC** if you want to preview MKV/AVI/WEBM before converting; otherwise the **Standard** build is smaller. The VLC edition includes VLCKit/libVLC under the LGPLv2.1 (see `THIRD-PARTY-LICENSES.md`).
-
-To verify your download, compare its checksum against `checksums.txt` on the release page:
+To verify your download, compare its checksum against the checksums file on the release page:
 
 ```sh
-shasum -a 256 -c checksums-1.0.txt
+shasum -a 256 -c checksums-1.1.txt
 ```
 
 ## Features (copied from EmmGunn Software MP4tools)
